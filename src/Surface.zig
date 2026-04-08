@@ -3840,13 +3840,26 @@ pub fn mouseButtonCallback(
         if (self.config.copy_on_select != .false) {
             self.renderer_state.mutex.lock();
             defer self.renderer_state.mutex.unlock();
-            const prev_ = self.io.terminal.screens.active.selection;
-            if (prev_) |prev| {
-                try self.setSelection(terminal.Selection.init(
-                    prev.start(),
-                    prev.end(),
-                    prev.rectangle,
-                ));
+            if (self.io.terminal.screens.active.selection) |sel| {
+                switch (self.config.copy_on_select) {
+                    .false => unreachable,
+                    .clipboard => try self.copySelectionToClipboards(
+                        sel,
+                        &.{ .standard, .selection },
+                        .mixed,
+                    ),
+                    .true => {
+                        const clipboard: apprt.Clipboard = if (self.rt_surface.supportsClipboard(.selection))
+                            .selection
+                        else
+                            .standard;
+                        try self.copySelectionToClipboards(
+                            sel,
+                            &.{clipboard},
+                            .mixed,
+                        );
+                    },
+                }
             }
         }
 
